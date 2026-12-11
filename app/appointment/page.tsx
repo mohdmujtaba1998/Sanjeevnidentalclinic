@@ -1,7 +1,8 @@
-
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
+import toast from "react-hot-toast";
+import { motion, AnimatePresence, useReducedMotion } from "framer-motion";
 import {
   CalendarDays,
   User,
@@ -11,12 +12,37 @@ import {
   CheckCircle2,
   ArrowRight,
   ShieldCheck,
+  Sparkles,
+  MapPin,
 } from "lucide-react";
 
-import { CLINIC_INFO, SERVICES } from "@/data/clinicData";
-import { Reveal } from "@/components/MotionPrimitives";
+import {
+  CLINIC_INFO,
+  SERVICES,
+  getClinicMapsUrl,
+} from "@/data/clinicData";
+import {
+  Reveal,
+  StaggerGroup,
+  StaggerItem,
+} from "@/components/MotionPrimitives";
+
+interface DatePreset {
+  label: string;
+  value: string;
+}
+
+function formatLocalDate(date: Date): string {
+  return [
+    date.getFullYear(),
+    String(date.getMonth() + 1).padStart(2, "0"),
+    String(date.getDate()).padStart(2, "0"),
+  ].join("-");
+}
 
 export default function AppointmentPage() {
+  const shouldReduceMotion = useReducedMotion();
+
   const [name, setName] = useState("");
   const [phone, setPhone] = useState("");
   const [treatment, setTreatment] = useState("");
@@ -24,17 +50,34 @@ export default function AppointmentPage() {
   const [message, setMessage] = useState("");
   const [error, setError] = useState("");
   const [minimumDate, setMinimumDate] = useState("");
+  const [quickDatePresets, setQuickDatePresets] = useState<DatePreset[]>([]);
 
   useEffect(() => {
     const today = new Date();
+    const minStr = formatLocalDate(today);
+    setMinimumDate(minStr);
 
-    const localToday = [
-      today.getFullYear(),
-      String(today.getMonth() + 1).padStart(2, "0"),
-      String(today.getDate()).padStart(2, "0"),
-    ].join("-");
+    const tomorrow = new Date(today);
+    tomorrow.setDate(today.getDate() + 1);
 
-    setMinimumDate(localToday);
+    const inThreeDays = new Date(today);
+    inThreeDays.setDate(today.getDate() + 3);
+
+    setQuickDatePresets([
+      { label: "Today", value: minStr },
+      { label: "Tomorrow", value: formatLocalDate(tomorrow) },
+      { label: "In 3 Days", value: formatLocalDate(inThreeDays) },
+    ]);
+
+    try {
+      const params = new URLSearchParams(window.location.search);
+      const queryTreatment = params.get("treatment");
+      if (queryTreatment) {
+        setTreatment(queryTreatment);
+      }
+    } catch {
+      // Ignore query parsing errors in restricted environments
+    }
   }, []);
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -45,17 +88,21 @@ export default function AppointmentPage() {
     const trimmedPhone = phone.trim();
 
     if (!trimmedName || !trimmedPhone || !treatment) {
-      setError("Please fill in your name, phone number and treatment.");
+      const msg = "Please fill in your name, phone number, and treatment.";
+      setError(msg);
+      toast.error(msg);
       return;
     }
 
     if (!/^[0-9+\-\s()]{7,18}$/.test(trimmedPhone)) {
-      setError("Please enter a valid phone number.");
+      const msg = "Please enter a valid phone number.";
+      setError(msg);
+      toast.error(msg);
       return;
     }
 
     const appointmentMessage = [
-      "Hello Sanjeevni Dental Clinic & Implant Centre,",
+      `Hello ${CLINIC_INFO.name},`,
       "",
       "I would like to enquire about an appointment.",
       "",
@@ -74,72 +121,93 @@ export default function AppointmentPage() {
       CLINIC_INFO.whatsappNumber
     }?text=${encodeURIComponent(appointmentMessage)}`;
 
+    toast.success("Opening WhatsApp with your appointment details...");
     window.open(whatsappUrl, "_blank", "noopener,noreferrer");
   }
 
+  const mapsUrl = getClinicMapsUrl();
+
   return (
-    <main className="min-h-screen overflow-hidden bg-white">
-      {/* Hero */}
-      <section className="clinical-gradient">
-        <div className="mx-auto max-w-7xl px-4 py-16 text-center sm:px-6 lg:px-8">
+    <main className="min-h-screen overflow-hidden bg-white text-[#173B59] selection:bg-[#DDF2FC] selection:text-[#126EAD]">
+      {/* ================= HERO ================= */}
+      <section className="clinical-gradient clinical-dots relative border-b border-[#DDF2FC]/80 py-16 md:py-20">
+        <div className="pointer-events-none absolute -left-24 top-8 h-72 w-72 rounded-full bg-[#42A5DB]/15 blur-3xl" />
+        <div className="pointer-events-none absolute -right-20 bottom-0 h-80 w-80 rounded-full bg-[#126EAD]/10 blur-3xl" />
+
+        <div className="relative mx-auto max-w-7xl px-4 text-center sm:px-6 lg:px-8">
           <Reveal>
-            <span className="inline-flex items-center gap-2 rounded-full border border-[#126EAD]/20 bg-white px-4 py-2 text-xs font-bold uppercase tracking-wider text-[#126EAD]">
-              <CalendarDays className="h-4 w-4" />
+            <span className="inline-flex items-center gap-2 rounded-full border border-[#42A5DB]/30 bg-white/90 px-4 py-2 text-xs font-bold uppercase tracking-wider text-[#126EAD] shadow-sm backdrop-blur-sm">
+              <CalendarDays className="h-4 w-4 text-[#42A5DB]" />
               Appointment Enquiry
             </span>
 
-            <h1 className="mt-6 text-4xl font-extrabold text-[#173B59] sm:text-5xl">
-              Request an Appointment
+            <h1 className="mx-auto mt-5 max-w-3xl text-4xl font-extrabold leading-tight tracking-tight text-[#173B59] sm:text-5xl">
+              Request an{" "}
+              <span className="bg-gradient-to-r from-[#126EAD] to-[#42A5DB] bg-clip-text text-transparent">
+                Appointment
+              </span>
             </h1>
 
             <p className="mx-auto mt-5 max-w-2xl text-base leading-8 text-[#536779] sm:text-lg">
-              Share your details and treatment enquiry. Your information
-              will be prepared in a WhatsApp message for the clinic.
+              Share your contact details and dental treatment enquiry. Your
+              message will be prepared in WhatsApp for{" "}
+              <strong className="font-semibold text-[#173B59]">
+                {CLINIC_INFO.doctorName}
+              </strong>
+              &apos;s clinic team.
             </p>
           </Reveal>
         </div>
       </section>
 
-      {/* Form and Information */}
-      <section className="py-16 sm:py-20">
-        <div className="mx-auto grid max-w-7xl gap-10 px-4 sm:px-6 lg:grid-cols-[1.3fr_0.7fr] lg:px-8">
+      {/* ================= FORM AND INFORMATION ================= */}
+      <section className="py-16 sm:py-24">
+        <div className="mx-auto grid max-w-7xl gap-10 px-4 sm:px-6 lg:grid-cols-[1.25fr_0.75fr] lg:px-8">
           {/* Appointment Form */}
           <Reveal>
-            <div className="rounded-3xl border border-[#DDF2FC] bg-white p-6 shadow-xl shadow-[#173B59]/5 sm:p-9">
-              <div className="mb-8">
-                <h2 className="text-2xl font-extrabold text-[#173B59]">
-                  Your Appointment Details
-                </h2>
-
-                <p className="mt-2 text-sm leading-7 text-[#536779]">
-                  Fill in the information below to prepare your appointment
-                  enquiry.
-                </p>
+            <div className="rounded-3xl border border-[#DDF2FC] bg-white p-6 shadow-xl shadow-[#173B59]/6 sm:p-10">
+              <div className="mb-8 flex flex-wrap items-start justify-between gap-4 border-b border-[#F5FAFD] pb-6">
+                <div>
+                  <span className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-[#126EAD]">
+                    <Sparkles className="h-3.5 w-3.5 text-[#42A5DB]" />
+                    Quick WhatsApp Enquiry
+                  </span>
+                  <h2 className="mt-1.5 text-2xl font-extrabold text-[#173B59]">
+                    Your Appointment Details
+                  </h2>
+                  <p className="mt-1.5 text-sm leading-7 text-[#536779]">
+                    Complete the fields below to prepare a structured
+                    appointment request.
+                  </p>
+                </div>
               </div>
 
-              <form onSubmit={handleSubmit} className="space-y-6">
+              <form onSubmit={handleSubmit} className="space-y-6" noValidate>
                 {/* Name */}
                 <div>
                   <label
                     htmlFor="appointment-name"
                     className="mb-2 block text-sm font-bold text-[#173B59]"
                   >
-                    Full Name *
+                    Full Name <span className="text-[#126EAD]">*</span>
                   </label>
 
-                  <div className="relative">
-                    <User className="absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-[#126EAD]" />
+                  <div className="group relative">
+                    <User className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-[#126EAD] transition-transform duration-200 group-focus-within:scale-110" />
 
                     <input
                       id="appointment-name"
                       type="text"
                       value={name}
-                      onChange={(event) => setName(event.target.value)}
+                      onChange={(event) => {
+                        setName(event.target.value);
+                        if (error) setError("");
+                      }}
                       placeholder="Enter your full name"
                       required
                       maxLength={80}
                       autoComplete="name"
-                      className="w-full rounded-xl border border-[#DDF2FC] bg-[#F8FCFE] py-4 pl-12 pr-4 text-sm text-[#173B59] outline-none transition placeholder:text-[#9AAAB6] focus:border-[#126EAD] focus:ring-2 focus:ring-[#126EAD]/10"
+                      className="w-full rounded-xl border border-[#DDF2FC] bg-[#F5FAFD]/70 py-4 pl-12 pr-4 text-sm font-medium text-[#173B59] outline-none transition-all duration-200 placeholder:text-[#8193A1] focus:border-[#42A5DB] focus:bg-white focus:ring-4 focus:ring-[#42A5DB]/15"
                     />
                   </div>
                 </div>
@@ -150,22 +218,25 @@ export default function AppointmentPage() {
                     htmlFor="appointment-phone"
                     className="mb-2 block text-sm font-bold text-[#173B59]"
                   >
-                    Phone Number *
+                    Phone Number <span className="text-[#126EAD]">*</span>
                   </label>
 
-                  <div className="relative">
-                    <Phone className="absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-[#126EAD]" />
+                  <div className="group relative">
+                    <Phone className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-[#126EAD] transition-transform duration-200 group-focus-within:scale-110" />
 
                     <input
                       id="appointment-phone"
                       type="tel"
                       value={phone}
-                      onChange={(event) => setPhone(event.target.value)}
-                      placeholder="Enter your phone number"
+                      onChange={(event) => {
+                        setPhone(event.target.value);
+                        if (error) setError("");
+                      }}
+                      placeholder="e.g., +91 98XXX XXXXX"
                       required
                       maxLength={18}
                       autoComplete="tel"
-                      className="w-full rounded-xl border border-[#DDF2FC] bg-[#F8FCFE] py-4 pl-12 pr-4 text-sm text-[#173B59] outline-none transition placeholder:text-[#9AAAB6] focus:border-[#126EAD] focus:ring-2 focus:ring-[#126EAD]/10"
+                      className="w-full rounded-xl border border-[#DDF2FC] bg-[#F5FAFD]/70 py-4 pl-12 pr-4 text-sm font-medium text-[#173B59] outline-none transition-all duration-200 placeholder:text-[#8193A1] focus:border-[#42A5DB] focus:bg-white focus:ring-4 focus:ring-[#42A5DB]/15"
                     />
                   </div>
                 </div>
@@ -176,24 +247,27 @@ export default function AppointmentPage() {
                     htmlFor="appointment-treatment"
                     className="mb-2 block text-sm font-bold text-[#173B59]"
                   >
-                    Treatment Required *
+                    Treatment Required <span className="text-[#126EAD]">*</span>
                   </label>
 
-                  <div className="relative">
-                    <Stethoscope className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-[#126EAD]" />
+                  <div className="group relative">
+                    <Stethoscope className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-[#126EAD] transition-transform duration-200 group-focus-within:scale-110" />
 
                     <select
                       id="appointment-treatment"
                       value={treatment}
-                      onChange={(event) => setTreatment(event.target.value)}
+                      onChange={(event) => {
+                        setTreatment(event.target.value);
+                        if (error) setError("");
+                      }}
                       required
-                      className="w-full appearance-none rounded-xl border border-[#DDF2FC] bg-[#F8FCFE] py-4 pl-12 pr-4 text-sm text-[#173B59] outline-none transition focus:border-[#126EAD] focus:ring-2 focus:ring-[#126EAD]/10"
+                      className="w-full appearance-none rounded-xl border border-[#DDF2FC] bg-[#F5FAFD]/70 py-4 pl-12 pr-10 text-sm font-medium text-[#173B59] outline-none transition-all duration-200 focus:border-[#42A5DB] focus:bg-white focus:ring-4 focus:ring-[#42A5DB]/15"
                     >
-                      <option value="">Select a treatment</option>
+                      <option value="">Select a dental treatment</option>
 
                       {SERVICES.map((service) => (
                         <option key={service.id} value={service.title}>
-                          {service.title}
+                          {service.title} ({service.category})
                         </option>
                       ))}
 
@@ -208,151 +282,223 @@ export default function AppointmentPage() {
                   </div>
                 </div>
 
-                {/* Preferred Date */}
+                {/* Preferred Date + Quick Date Chips */}
                 <div>
-                  <label
-                    htmlFor="appointment-date"
-                    className="mb-2 block text-sm font-bold text-[#173B59]"
-                  >
-                    Preferred Date
-                  </label>
+                  <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+                    <label
+                      htmlFor="appointment-date"
+                      className="text-sm font-bold text-[#173B59]"
+                    >
+                      Preferred Date
+                    </label>
 
-                  <div className="relative">
-                    <CalendarDays className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-[#126EAD]" />
+                    {quickDatePresets.length > 0 && (
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        {quickDatePresets.map((preset) => {
+                          const isSelected = preferredDate === preset.value;
+                          return (
+                            <button
+                              key={preset.label}
+                              type="button"
+                              onClick={() => setPreferredDate(preset.value)}
+                              className={`rounded-full px-3 py-1 text-xs font-bold transition-all duration-200 ${
+                                isSelected
+                                  ? "primary-gradient text-white shadow-sm"
+                                  : "border border-[#DDF2FC] bg-[#F5FAFD] text-[#126EAD] hover:border-[#42A5DB] hover:bg-[#DDF2FC]/60"
+                              }`}
+                            >
+                              {preset.label}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+
+                  <div className="group relative">
+                    <CalendarDays className="pointer-events-none absolute left-4 top-1/2 h-5 w-5 -translate-y-1/2 text-[#126EAD] transition-transform duration-200 group-focus-within:scale-110" />
 
                     <input
                       id="appointment-date"
                       type="date"
                       value={preferredDate}
-                      onChange={(event) =>
-                        setPreferredDate(event.target.value)
-                      }
+                      onChange={(event) => setPreferredDate(event.target.value)}
                       min={minimumDate}
-                      className="w-full rounded-xl border border-[#DDF2FC] bg-[#F8FCFE] py-4 pl-12 pr-4 text-sm text-[#173B59] outline-none transition focus:border-[#126EAD] focus:ring-2 focus:ring-[#126EAD]/10"
+                      className="w-full rounded-xl border border-[#DDF2FC] bg-[#F5FAFD]/70 py-4 pl-12 pr-4 text-sm font-medium text-[#173B59] outline-none transition-all duration-200 focus:border-[#42A5DB] focus:bg-white focus:ring-4 focus:ring-[#42A5DB]/15"
                     />
                   </div>
 
-                  <p className="mt-2 text-xs text-[#8193A1]">
-                    This is your preferred date, not a confirmed booking.
+                  <p className="mt-2 text-xs text-[#536779]">
+                    Indicates your preferred date; final slot timing is
+                    confirmed by the clinic.
                   </p>
                 </div>
 
                 {/* Message */}
                 <div>
-                  <label
-                    htmlFor="appointment-message"
-                    className="mb-2 block text-sm font-bold text-[#173B59]"
-                  >
-                    Additional Message
-                  </label>
+                  <div className="mb-2 flex items-center justify-between">
+                    <label
+                      htmlFor="appointment-message"
+                      className="text-sm font-bold text-[#173B59]"
+                    >
+                      Additional Message
+                    </label>
+                    <span className="text-xs font-medium text-[#536779] tabular-nums">
+                      {message.length}/500
+                    </span>
+                  </div>
 
                   <textarea
                     id="appointment-message"
                     value={message}
                     onChange={(event) => setMessage(event.target.value)}
-                    placeholder="Tell us briefly about your dental concern..."
+                    placeholder="Share any symptoms, tooth sensitivity, or questions for Dr. Rohit Tomar..."
                     rows={4}
                     maxLength={500}
-                    className="w-full resize-y rounded-xl border border-[#DDF2FC] bg-[#F8FCFE] p-4 text-sm text-[#173B59] outline-none transition placeholder:text-[#9AAAB6] focus:border-[#126EAD] focus:ring-2 focus:ring-[#126EAD]/10"
+                    className="w-full resize-y rounded-xl border border-[#DDF2FC] bg-[#F5FAFD]/70 p-4 text-sm font-medium text-[#173B59] outline-none transition-all duration-200 placeholder:text-[#8193A1] focus:border-[#42A5DB] focus:bg-white focus:ring-4 focus:ring-[#42A5DB]/15"
                   />
                 </div>
 
-                {/* Error */}
-                {error && (
-                  <p
-                    role="alert"
-                    className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm font-medium text-red-700"
-                  >
-                    {error}
-                  </p>
-                )}
+                {/* Animated Error Alert */}
+                <AnimatePresence initial={false}>
+                  {error && (
+                    <motion.p
+                      key="form-error"
+                      role="alert"
+                      initial={
+                        shouldReduceMotion ? { opacity: 0 } : { opacity: 0, y: -6 }
+                      }
+                      animate={{ opacity: 1, y: 0 }}
+                      exit={{ opacity: 0, y: -6 }}
+                      transition={{ duration: 0.2 }}
+                      className="rounded-xl border border-red-200 bg-red-50 p-4 text-sm font-semibold text-red-700"
+                    >
+                      {error}
+                    </motion.p>
+                  )}
+                </AnimatePresence>
 
                 {/* Submit */}
                 <button
                   type="submit"
-                  className="flex w-full items-center justify-center gap-3 rounded-full primary-gradient px-7 py-4 font-bold text-white shadow-lg shadow-[#126EAD]/20 transition hover:-translate-y-1 hover:shadow-xl"
+                  className="group flex w-full items-center justify-center gap-3 rounded-full primary-gradient px-7 py-4 text-sm font-bold text-white shadow-lg shadow-[#126EAD]/20 transition-all duration-300 hover:-translate-y-0.5 hover:shadow-xl hover:shadow-[#126EAD]/25 active:translate-y-0"
                 >
                   <MessageCircle className="h-5 w-5" />
-                  Continue to WhatsApp
-                  <ArrowRight className="h-4 w-4" />
+                  <span>Continue to WhatsApp</span>
+                  <ArrowRight className="h-4 w-4 transition-transform duration-200 group-hover:translate-x-1" />
                 </button>
 
-                <p className="text-center text-xs leading-6 text-[#8193A1]">
-                  Your WhatsApp application will open with the details you
-                  entered. The clinic must confirm the appointment separately.
+                <p className="text-center text-xs leading-6 text-[#536779]">
+                  WhatsApp opens with your pre-filled details. Your appointment
+                  is confirmed once our clinic team replies.
                 </p>
               </form>
             </div>
           </Reveal>
 
           {/* Side Information */}
-          <Reveal>
-            <div className="space-y-6">
-              <div className="rounded-3xl bg-[#173B59] p-8 text-white">
-                <CalendarDays className="h-10 w-10 text-[#42A5DB]" />
+          <Reveal delay={0.08}>
+            <StaggerGroup className="space-y-6">
+              <StaggerItem>
+                <div className="navy-gradient relative overflow-hidden rounded-3xl p-8 text-white shadow-xl shadow-[#173B59]/12">
+                  <div className="pointer-events-none absolute -right-12 -top-12 h-40 w-40 rounded-full bg-[#42A5DB]/15 blur-2xl" />
 
-                <h2 className="mt-6 text-2xl font-extrabold">
-                  Appointment Enquiries
-                </h2>
+                  <div className="relative">
+                    <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-white/10 text-[#42A5DB] backdrop-blur-sm">
+                      <CalendarDays className="h-6 w-6" />
+                    </div>
 
-                <p className="mt-4 text-sm leading-7 text-white/75">
-                  Contact our clinic to discuss your dental concern,
-                  available treatments and appointment timings.
-                </p>
+                    <h2 className="mt-5 text-2xl font-extrabold text-white">
+                      Appointment Enquiries
+                    </h2>
 
-                <a
-                  href={`tel:${CLINIC_INFO.phoneHref.replace("tel:", "")}`}
-                  className="mt-7 inline-flex items-center gap-2 rounded-full bg-white px-6 py-3 font-bold text-[#126EAD] transition hover:bg-[#DDF2FC]"
-                >
-                  <Phone className="h-4 w-4" />
-                  Call Clinic
-                </a>
-              </div>
+                    <p className="mt-3 text-sm leading-7 text-white/75">
+                      Prefer speaking directly? Call the clinic to discuss your
+                      dental concern, available treatments, and visiting hours.
+                    </p>
 
-              <div className="rounded-3xl border border-[#DDF2FC] bg-[#F5FAFD] p-7">
-                <ShieldCheck className="h-9 w-9 text-[#126EAD]" />
+                    <div className="mt-6 flex flex-wrap gap-3">
+                      <a
+                        href={CLINIC_INFO.phoneHref}
+                        className="inline-flex items-center gap-2 rounded-full bg-white px-6 py-3 text-sm font-bold text-[#126EAD] shadow-sm transition hover:-translate-y-0.5 hover:bg-[#DDF2FC]"
+                      >
+                        <Phone className="h-4 w-4" />
+                        <span>Call {CLINIC_INFO.phoneDisplay}</span>
+                      </a>
 
-                <h3 className="mt-4 text-xl font-bold text-[#173B59]">
-                  Patient-Focused Care
-                </h3>
+                      <a
+                        href={mapsUrl}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        className="inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/5 px-5 py-3 text-sm font-bold text-white transition hover:bg-white/15"
+                      >
+                        <MapPin className="h-4 w-4 text-[#42A5DB]" />
+                        <span>Directions</span>
+                      </a>
+                    </div>
+                  </div>
+                </div>
+              </StaggerItem>
 
-                <p className="mt-3 text-sm leading-7 text-[#536779]">
-                  Our clinic focuses on understanding your dental concerns
-                  and discussing suitable treatment options.
-                </p>
-              </div>
+              <StaggerItem>
+                <div className="rounded-3xl border border-[#DDF2FC] bg-[#F5FAFD] p-7 shadow-sm">
+                  <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#DDF2FC] text-[#126EAD]">
+                    <ShieldCheck className="h-6 w-6" />
+                  </div>
 
-              <div className="rounded-3xl border border-[#DDF2FC] bg-white p-7">
-                <CheckCircle2 className="h-9 w-9 text-[#126EAD]" />
+                  <h3 className="mt-4 text-xl font-extrabold text-[#173B59]">
+                    Patient-Focused Care
+                  </h3>
 
-                <h3 className="mt-4 text-xl font-bold text-[#173B59]">
-                  What Happens Next?
-                </h3>
+                  <p className="mt-3 text-sm leading-7 text-[#536779]">
+                    Every visit begins with listening to your concerns,
+                    performing a careful clinical evaluation, and walking you
+                    through suitable treatment options clearly.
+                  </p>
+                </div>
+              </StaggerItem>
 
-                <ol className="mt-5 space-y-4 text-sm text-[#536779]">
-                  <li className="flex gap-3">
-                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#DDF2FC] font-bold text-[#126EAD]">
-                      1
-                    </span>
-                    Fill in your appointment details.
-                  </li>
+              <StaggerItem>
+                <div className="rounded-3xl border border-[#DDF2FC] bg-white p-7 shadow-sm">
+                  <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-[#DDF2FC] text-[#126EAD]">
+                    <CheckCircle2 className="h-6 w-6" />
+                  </div>
 
-                  <li className="flex gap-3">
-                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#DDF2FC] font-bold text-[#126EAD]">
-                      2
-                    </span>
-                    Continue to WhatsApp.
-                  </li>
+                  <h3 className="mt-4 text-xl font-extrabold text-[#173B59]">
+                    What Happens Next?
+                  </h3>
 
-                  <li className="flex gap-3">
-                    <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#DDF2FC] font-bold text-[#126EAD]">
-                      3
-                    </span>
-                    Send the message and wait for clinic confirmation.
-                  </li>
-                </ol>
-              </div>
-            </div>
+                  <ol className="mt-5 space-y-4 text-sm leading-6 text-[#536779]">
+                    <li className="flex items-start gap-3">
+                      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#DDF2FC] text-xs font-extrabold text-[#126EAD]">
+                        1
+                      </span>
+                      <span>Fill in your contact details and treatment need.</span>
+                    </li>
+
+                    <li className="flex items-start gap-3">
+                      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#DDF2FC] text-xs font-extrabold text-[#126EAD]">
+                        2
+                      </span>
+                      <span>
+                        Click <strong>Continue to WhatsApp</strong> to review and
+                        send your message.
+                      </span>
+                    </li>
+
+                    <li className="flex items-start gap-3">
+                      <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[#DDF2FC] text-xs font-extrabold text-[#126EAD]">
+                        3
+                      </span>
+                      <span>
+                        Our clinic team responds with available appointment
+                        timings.
+                      </span>
+                    </li>
+                  </ol>
+                </div>
+              </StaggerItem>
+            </StaggerGroup>
           </Reveal>
         </div>
       </section>

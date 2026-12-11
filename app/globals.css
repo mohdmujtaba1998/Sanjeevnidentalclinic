@@ -9,6 +9,21 @@
   --color-body: #536779;
 }
 
+@keyframes float {
+  0%, 100% { transform: translateY(0px); }
+  50% { transform: translateY(-8px); }
+}
+
+@keyframes pulseSoft {
+  0%, 100% { opacity: 1; transform: scale(1); }
+  50% { opacity: 0.75; transform: scale(1.04); }
+}
+
+@keyframes fadeUp {
+  0% { opacity: 0; transform: translateY(16px); }
+  100% { opacity: 1; transform: translateY(0); }
+}
+
 @layer base {
   html {
     scroll-behavior: smooth;
@@ -20,14 +35,52 @@
     color: #173B59;
     letter-spacing: -0.02em;
   }
+
+  *:focus-visible {
+    outline: 2px solid #42A5DB;
+    outline-offset: 2px;
+  }
+}
+
+.animate-float {
+  animation: float 6s ease-in-out infinite;
+}
+
+.animate-float-delayed {
+  animation: float 6s ease-in-out 3s infinite;
+}
+
+.animate-pulse-soft {
+  animation: pulseSoft 3s cubic-bezier(0.4, 0, 0.6, 1) infinite;
+}
+
+.animate-fade-up {
+  animation: fadeUp 0.6s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 .clinical-gradient {
-  background: linear-gradient(135deg, #F5FAFD 0%, #DDF2FC 100%);
+  background: linear-gradient(135deg, #F5FAFD 0%, #E7F5FC 50%, #DDF2FC 100%);
 }
 
 .primary-gradient {
-  background: linear-gradient(135deg, #126EAD 0%, #42A5DB 100%);
+  background: linear-gradient(135deg, #126EAD 0%, #278BC5 50%, #42A5DB 100%);
+  background-size: 160% 160%;
+  transition: background-position 0.4s ease, transform 0.25s ease, box-shadow 0.25s ease;
+}
+
+.primary-gradient:hover {
+  background-position: right center;
+}
+
+.navy-gradient {
+  background: linear-gradient(135deg, #173B59 0%, #102B42 100%);
+}
+
+.glass-surface {
+  background: rgba(255, 255, 255, 0.88);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(221, 242, 252, 0.9);
 }
 
 .card-shadow {
@@ -35,5 +88,22 @@
 }
 
 .card-shadow-hover {
-  box-shadow: 0 20px 40px -10px rgba(18, 110, 173, 0.16);
+  box-shadow: 0 22px 44px -10px rgba(18, 110, 173, 0.16);
+}
+
+.interactive-card {
+  transition: transform 0.32s cubic-bezier(0.16, 1, 0.3, 1),
+    box-shadow 0.32s cubic-bezier(0.16, 1, 0.3, 1),
+    border-color 0.32s ease;
+}
+
+.interactive-card:hover {
+  transform: translateY(-6px);
+  box-shadow: 0 22px 44px -10px rgba(18, 110, 173, 0.15);
+  border-color: rgba(66, 165, 219, 0.55);
+}
+
+.clinical-dots {
+  background-image: radial-gradient(rgba(18, 110, 173, 0.12) 1.25px, transparent 1.25px);
+  background-size: 24px 24px;
 }
